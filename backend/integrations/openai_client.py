@@ -19,7 +19,9 @@ is_real_incident debe ser false. Si es true, report_text debe describir
 brevemente lo observado; usa null para datos de sospechosos no verificables."""
 
 
-def verify_incident(detected_at: datetime, detection: dict, image: bytes) -> dict | None:
+def verify_incident(
+    detected_at: datetime, detection: dict, image: bytes
+) -> dict | None:
     """Devuelve el análisis validado o None si no se pudo verificar la captura."""
     api_key = current_app.config["OPENAI_API_KEY"]
     if not api_key:
@@ -41,10 +43,13 @@ def verify_incident(detected_at: datetime, detection: dict, image: bytes) -> dic
             response_format={"type": "json_object"},
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": [
-                    {"type": "text", "text": metadata},
-                    {"type": "image_url", "image_url": {"url": image_url}},
-                ]},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": metadata},
+                        {"type": "image_url", "image_url": {"url": image_url}},
+                    ],
+                },
             ],
         )
     except OpenAIError:
@@ -67,9 +72,16 @@ def verify_incident(detected_at: datetime, detection: dict, image: bytes) -> dic
     suspects_number = result.get("suspects_number")
     suspects_description = result.get("suspects_description")
     if (
-        not isinstance(report_text, str) or not report_text.strip()
-        or (suspects_number is not None and (type(suspects_number) is not int or suspects_number < 0))
-        or (suspects_description is not None and not isinstance(suspects_description, str))
+        not isinstance(report_text, str)
+        or not report_text.strip()
+        or (
+            suspects_number is not None
+            and (type(suspects_number) is not int or suspects_number < 0)
+        )
+        or (
+            suspects_description is not None
+            and not isinstance(suspects_description, str)
+        )
     ):
         logger.error("Respuesta de análisis con campos de reporte inválidos.")
         return None
