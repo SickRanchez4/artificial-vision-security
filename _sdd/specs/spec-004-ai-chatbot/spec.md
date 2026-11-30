@@ -166,9 +166,9 @@ consulten la vista de incidencias ya vacía.
   spec.
 - Modificar el flujo de n8n de análisis de incidencias (`verify_incident`,
   spec-003): sigue vigente y sin cambios.
-- Borrado selectivo de incidencias individuales y nuevas reglas de
-  retención o marcado de investigaciones activas (no hay tal marca en el
-  modelo actual).
+- Borrado selectivo de incidencias individuales y excepciones de retención
+  para investigaciones activas; la purga global de 30 días se rige por la
+  spec 001.
 
 ## Criterios de finalización
 

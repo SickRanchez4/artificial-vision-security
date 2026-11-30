@@ -1,15 +1,22 @@
 """Persistencia de mensajes del chatbot."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from backend.db import get_connection
 
 
-def save_message(conversation_id: str, role: str, content: str) -> None:
+def save_exchange(conversation_id: str, question: str, answer: str) -> None:
+    created_at = datetime.now(UTC).isoformat()
     with get_connection() as connection:
-        connection.execute(
-            "INSERT INTO chat_messages (conversation_id, role, content, created_at) VALUES (?, ?, ?, ?)",
-            (conversation_id, role, content, datetime.now(timezone.utc).isoformat()),
+        connection.executemany(
+            """
+            INSERT INTO chat_messages (conversation_id, role, content, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                (conversation_id, "user", question, created_at),
+                (conversation_id, "assistant", answer, created_at),
+            ),
         )
 
 

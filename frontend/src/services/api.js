@@ -3,23 +3,44 @@ import { useSession } from '../stores/session.js'
 const { setAuthenticated } = useSession()
 
 export async function apiRequest(path, options = {}) {
-  const response = await fetch(path, {
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-    ...options,
-  })
+  const { headers, credentials, ...requestOptions } = options
+  let response
+  try {
+    response = await fetch(path, {
+      ...requestOptions,
+      credentials: credentials || 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...headers,
+      },
+    })
+  } catch {
+    throw new Error('No se pudo conectar con el servidor.')
+  }
 
   if (response.status === 401 && path !== '/api/login') {
     setAuthenticated(false)
     window.location.assign('/login')
   }
 
-  const data = await response.json().catch(() => ({}))
+  const responseText = await response.text()
+  let data
+  try {
+    data = JSON.parse(responseText)
+  } catch {
+    if (response.ok) {
+      throw new Error('El servidor devolvió una respuesta no válida.')
+    }
+  }
+
   if (!response.ok) {
-    throw new Error(data.error || 'No se pudo completar la solicitud.')
+    const message = typeof data?.error === 'string'
+      ? data.error
+      : 'No se pudo completar la solicitud.'
+    throw new Error(message)
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('El servidor devolvió una respuesta no válida.')
   }
   return data
 }
@@ -41,10 +62,6 @@ export function getEvents() {
 
 export function deleteEvents() {
   return apiRequest('/api/events', { method: 'DELETE' })
-}
-
-export function getEvent(eventId) {
-  return apiRequest(`/api/events/${eventId}`)
 }
 
 export function askChat(question, conversationId) {
@@ -82,26 +99,41 @@ export function uploadVideoFile(file, onProgress) {
     })
 
     request.addEventListener('load', () => {
-      let data = {}
+      let data
       try {
-        data = JSON.parse(request.responseText || '{}')
+        data = JSON.parse(request.responseText)
       } catch {
-        data = {}
+        data = null
       }
       if (request.status === 401) {
         setAuthenticated(false)
         window.location.assign('/login')
+        reject(new Error('Tu sesión ha caducado. Inicia sesión de nuevo.'))
+        return
+      }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        reject(new Error(
+          request.status >= 200 && request.status < 300
+            ? 'El servidor devolvió una respuesta no válida.'
+            : 'No se pudo subir el archivo.',
+        ))
         return
       }
       if (request.status >= 200 && request.status < 300) {
         resolve(data)
       } else {
-        reject(new Error(data.error || 'No se pudo subir el archivo.'))
+        const message = typeof data.error === 'string'
+          ? data.error
+          : 'No se pudo subir el archivo.'
+        reject(new Error(message))
       }
     })
 
     request.addEventListener('error', () => {
       reject(new Error('No se pudo subir el archivo.'))
+    })
+    request.addEventListener('abort', () => {
+      reject(new Error('La carga del archivo fue cancelada.'))
     })
 
     const formData = new FormData()
