@@ -1,6 +1,7 @@
 """Punto de entrada de la aplicación Flask."""
 
 import sys
+import threading
 from pathlib import Path
 
 # Al ejecutar `python app.py`, Python no agrega la raíz del proyecto al path.
@@ -27,6 +28,10 @@ def create_app() -> Flask:
     app.register_blueprint(events_bp)
     app.register_blueprint(chat_bp)
 
+    @app.errorhandler(413)
+    def request_too_large(_error):
+        return jsonify(error="Archivo no válido o mayor a 256 MB."), 413
+
     @app.before_request
     def require_api_session():
         if (
@@ -41,8 +46,7 @@ def create_app() -> Flask:
 
     pipeline = DetectionPipeline(app)
     app.extensions["detection_pipeline"] = pipeline
-    # Estado de la sesión de video empujada activa (archivo o cámara, RF-1/RF-5).
-    app.extensions["camera_source"] = None
+    app.extensions["video_source_lock"] = threading.RLock()
     app.extensions["active_video_session_id"] = None
     app.extensions["upload_cleanup"] = None
     app.extensions["video_source_status"] = {"status": "idle", "error_message": None}

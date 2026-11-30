@@ -24,15 +24,16 @@ class FileVideoSource(VideoSourcePort):
     """
 
     def __init__(self, file_path: str):
+        self.is_live = False
         self.file_path = Path(file_path)
         self._capture: cv2.VideoCapture | None = None
         self._thread: threading.Thread | None = None
-        self._frame_callback: Callable[[np.ndarray], None] | None = None
+        self._frame_callback: Callable[[np.ndarray, float], None] | None = None
         self._end_callback: Callable[[], None] | None = None
         self._error_callback: Callable[[str], None] | None = None
         self._stop_requested = threading.Event()
 
-    def on_frame(self, callback: Callable[[np.ndarray], None]) -> None:
+    def on_frame(self, callback: Callable[[np.ndarray, float], None]) -> None:
         self._frame_callback = callback
 
     def on_end(self, callback: Callable[[], None]) -> None:
@@ -49,6 +50,7 @@ class FileVideoSource(VideoSourcePort):
         self._stop_requested.clear()
         self._capture = cv2.VideoCapture(str(self.file_path))
         if not self._capture.isOpened():
+            self._capture.release()
             self._capture = None
             raise RuntimeError("No se pudo abrir el archivo de video.")
         self._thread = threading.Thread(target=self._run, daemon=True, name="file-video-source")
@@ -58,24 +60,39 @@ class FileVideoSource(VideoSourcePort):
         self._stop_requested.set()
         current = self._thread
         if current is not None and current.is_alive() and threading.current_thread() is not current:
-            current.join(timeout=2)
+            current.join(timeout=5)
+            if current.is_alive():
+                raise RuntimeError("La fuente de video no se detuvo a tiempo.")
         self._release_capture()
 
     def _run(self) -> None:
-        interval = 1 / self._get_fps()
+        fps = self._get_fps()
+        interval = 1 / fps
+        frame_index = 0
+        last_timestamp = -1.0
         ended_naturally = False
         error_message = None
         try:
             while not self._stop_requested.is_set():
                 started_at = time.monotonic()
                 capture = self._capture
-                success, frame = capture.read() if capture is not None else (False, None)
-                if not success:
-                    ended_naturally = True
+                if capture is None:
+                    raise RuntimeError("El archivo de video no está abierto.")
+                success, frame = capture.read()
+                if not success or frame is None:
+                    if frame_index == 0:
+                        error_message = "El archivo de video está vacío o no se pudo leer."
+                    else:
+                        ended_naturally = True
                     break
+                timestamp = capture.get(cv2.CAP_PROP_POS_MSEC) / 1000
+                if timestamp <= last_timestamp:
+                    timestamp = frame_index / fps
+                last_timestamp = timestamp
+                frame_index += 1
                 if self._frame_callback is not None:
-                    self._frame_callback(frame)
-                time.sleep(max(0, interval - (time.monotonic() - started_at)))
+                    self._frame_callback(frame, timestamp)
+                self._stop_requested.wait(max(0, interval - (time.monotonic() - started_at)))
         except Exception:
             logger.exception("Error leyendo el archivo de video subido.")
             error_message = "El archivo de video está dañado o no se pudo leer."

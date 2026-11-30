@@ -14,29 +14,27 @@ _BACKEND_DIR = Path(__file__).resolve().parent
 class Config:
     SECRET_KEY = os.getenv("APP_SECRET_KEY", "clave-solo-para-demo-local")
     SQLITE_DB_PATH = os.getenv("SQLITE_DB_PATH", str(_BACKEND_DIR / "avs.db"))
-    APP_USERNAME = os.getenv("APP_USERNAME", "estudiante@uagrm.bo")
+    APP_USERNAME = os.getenv("APP_USERNAME", "user@demo.com")
     APP_PASSWORD = os.getenv("APP_PASSWORD", "password")
     APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:5000")
     VIDEO_UPLOAD_TMP_DIR = os.getenv("VIDEO_UPLOAD_TMP_DIR", str(_BACKEND_DIR / "_uploads"))
-    # RF-2.2: tamaño máximo de archivo .mp4 subido (256 MB); Flask corta la
-    # subida a este límite antes de que el handler la procese.
-    MAX_CONTENT_LENGTH = 256 * 1024 * 1024
+    # Margen para el multipart; el archivo se valida por separado a 256 MB.
+    MAX_CONTENT_LENGTH = 257 * 1024 * 1024
     YOLO_MODEL_PATH = os.getenv("YOLO_MODEL_PATH", "yolov8s-security.pt")
     # Umbral de confianza por clase:
-    DETECTION_CONFIDENCE_WEAPON = 0.50
+    DETECTION_CONFIDENCE_WEAPON = 0.30
     DETECTION_CONFIDENCE_PERSON = 0.50
+    DETECTION_IMAGE_SIZES = (640, 960)
 
-    DETECTION_FPS = float(os.getenv("DETECTION_FPS", "3"))
-    # RF-1: cantidad de frames consecutivos con detección de arma exigidos
-    # antes de considerarla una candidata a incidencia.
+    DETECTION_FPS = float(os.getenv("DETECTION_FPS", "8"))
+    PREVIEW_FPS = float(os.getenv("PREVIEW_FPS", "15"))
     CONFIRMATION_FRAMES = 5
-    # RF-3: segundos de enfriamiento tras verificar una detección confirmada,
-    # antes de aceptar un nuevo seguimiento.
-    INCIDENT_COOLDOWN_SECONDS = 15
+    CONFIRMATION_WINDOW_SECONDS = 0.8
+    INCIDENT_COOLDOWN_SECONDS = 2.0
     # Las llamadas al análisis de capturas y al chat usan la misma clave.
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-    OPENAI_CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-5.4-mini")
-    OPENAI_IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "gpt-5.4-mini")
+    OPENAI_CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-6-luna")
+    OPENAI_IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "gpt-6-luna")
     OPENAI_TIMEOUT_SECONDS = int(os.getenv("OPENAI_TIMEOUT_SECONDS", "30"))
 
     # Modo debug: corta el registro de eventos para poder ajustar

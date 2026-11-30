@@ -1,160 +1,123 @@
-# Spec 003: incident reporting
+# Spec 003 — confirmación y reporte de incidencias
 
 ## Contexto y objetivo
 
-Hoy (spec-001) el sistema genera un evento de detección en **cada frame**
-donde YOLO detecta un arma con confianza suficiente, y lo envía de inmediato
-a n8n para su análisis. Esto genera duplicados cuando el arma permanece
-visible varios frames seguidos, y no distingue detecciones puntuales/erróneas
-de incidentes reales.
+El backend analiza las muestras de video de la spec 002 con el modelo YOLO
+actual. Para reducir el ruido de detecciones aisladas, confirma una candidata
+temporalmente antes de enviar su captura a OpenAI. OpenAI decide si hay una
+incidencia real y, si la hay, genera un reporte en español.
 
-Esta spec introduce una **confirmación temporal** antes de considerar una
-detección como candidata a incidencia (el arma debe verse en 3 frames
-consecutivos), y delega en el flujo de n8n la decisión final de si se trata
-de un **incidente real** o no, mediante un nuevo campo `is_real_incident` en
-la respuesta del análisis. Solo si n8n confirma que es real se persiste el
-evento en la base de datos. El objetivo es reducir falsos positivos y
-duplicados, y dejar registrado únicamente lo que el análisis (YOLO + LLM)
-confirma como una amenaza real.
-
-Esta spec **reemplaza** el comportamiento de creación de eventos y envío a
-n8n descrito en spec-001 (RF-3 y RF-4): ya no se crea un evento por cada
-frame detectado; se crea solo tras la confirmación de 3 frames y la
-respuesta positiva de n8n.
+Esta versión sustituye el diseño anterior de tres frames, n8n y enfriamiento
+de 15 segundos. La spec 002 define las fuentes y el muestreo; la spec 005
+define la integración directa con OpenAI. La implementación está hecha, pero
+la aceptación manual completa, incluida la prueba con OpenAI real, está
+pendiente. No se evalúa, entrena ni reemplaza el modelo.
 
 ## Usuarios
 
-- **Personal de seguridad**: consulta en el panel de reportes únicamente
-  incidencias confirmadas como reales, con menos ruido de falsos positivos.
+- **Personal de seguridad:** consulta incidencias confirmadas y análisis
+  fallidos en el panel de reportes.
 
 ## Requisitos funcionales
 
-### RF-1 — Confirmación por frames consecutivos
+### RF-1 — Confirmación temporal
 
-- **RF-1.1**: CUANDO el pipeline detecte un arma por primera vez en un
-  frame, EL SISTEMA DEBERÁ iniciar un seguimiento de confirmación, sin
-  registrar ningún evento todavía.
-- **RF-1.2**: MIENTRAS el seguimiento esté activo, EL SISTEMA DEBERÁ exigir
-  que los 2 frames inmediatamente siguientes al primero también detecten un
-  arma, de forma estrictamente consecutiva (sin frames intermedios sin
-  detección).
-- **RF-1.3**: SI alguno de los 2 frames siguientes no detecta un arma,
-  ENTONCES EL SISTEMA DEBERÁ descartar el seguimiento sin generar evento ni
-  enviar nada a n8n. Una detección posterior podrá iniciar un nuevo
-  seguimiento desde cero.
-- **RF-1.4**: CUANDO los 3 frames consecutivos confirmen la detección, EL
-  SISTEMA DEBERÁ tomar la captura del **último (tercer) frame** como la
-  evidencia a utilizar en el resto del flujo.
-- **RF-1.5**: SI la fuente de video se detiene o se reemplaza mientras un
-  seguimiento está en curso (antes de completar los 3 frames), ENTONCES EL
-  SISTEMA DEBERÁ descartar el seguimiento sin generar evento.
+- **RF-1.1:** una muestra analizada que contenga al menos una detección
+  `weapon` inicia un conteo, sin crear un evento todavía.
+- **RF-1.2:** se requieren cinco muestras analizadas positivas consecutivas
+  dentro de un máximo de 800 ms desde la primera, incluido el límite.
+  Una muestra negativa reinicia el conteo. Si vence la ventana, una nueva
+  muestra positiva inicia otra.
+- **RF-1.3:** no se rastrean ni asocian objetos; armas distintas pueden
+  contribuir a la misma secuencia. Solo cuentan las muestras realmente
+  analizadas, no todos los frames capturados.
+- **RF-1.4:** al llegar a la quinta muestra se inicia inmediatamente la
+  verificación con la imagen de esa muestra y su detección de arma de mayor
+  confianza. La fecha y hora del evento es la hora UTC del servidor al iniciar
+  la verificación, no el instante de captura ni la posición del archivo.
+- **RF-1.5:** el tiempo de confirmación es monotónico en vivo y de contenido
+  para MP4. Detener o cambiar la fuente descarta el conteo incompleto.
 
-### RF-2 — Verificación del incidente vía n8n
+### RF-2 — Verificación y persistencia
 
-- **RF-2.1**: CUANDO se confirme una detección (RF-1.4), EL SISTEMA DEBERÁ
-  enviar al webhook de análisis de n8n (`N8N_ANALYSIS_WEBHOOK_URL`) un JSON
-  con, al menos: la captura del último frame, la clase detectada, el nivel
-  de confianza y la fecha/hora, todos correspondientes a ese último frame.
-- **RF-2.2**: EL SISTEMA DEBERÁ esperar de forma **síncrona** la respuesta
-  del webhook (nodo "Respond to Webhook" del flujo de n8n), que entrega el
-  resultado completo del análisis en una sola respuesta al finalizar el
-  workflow.
-- **RF-2.3**: CUANDO la respuesta de n8n incluya `is_real_incident: true`,
-  EL SISTEMA DEBERÁ registrar un evento de incidencia con: fecha/hora,
-  imagen, clase, confianza, `report_text`, `suspects_number` y
-  `suspects_description`, marcado como análisis **realizado**.
-- **RF-2.4**: CUANDO la respuesta de n8n incluya `is_real_incident: false`,
-  EL SISTEMA DEBERÁ descartar la detección sin registrar ningún evento ni
-  imagen en la base de datos.
-- **RF-2.5**: SI el webhook de n8n no responde, responde con error, agota el
-  tiempo de espera, o la respuesta no incluye un `is_real_incident` válido
-  (booleano), ENTONCES EL SISTEMA DEBERÁ registrar igualmente un evento con
-  la captura del último frame, clase, confianza y fecha/hora, marcado como
-  análisis **fallido**, sin reporte ni datos de sospechosos.
+- **RF-2.1:** el backend envía a OpenAI la imagen JPEG de la muestra
+  confirmada y metadata de fecha/hora, clase y confianza. La llamada espera
+  su respuesta en un hilo de verificación separado de la inferencia.
+- **RF-2.2:** un resultado válido `is_real_incident: true` crea un evento
+  `done`, con imagen, fecha/hora, clase, confianza, `report_text` y, cuando
+  estén disponibles, `suspects_number` y `suspects_description`.
+- **RF-2.3:** `is_real_incident: false` descarta la candidata sin guardar
+  evento ni imagen.
+- **RF-2.4:** si la verificación falla, vence el timeout, falta la clave o la
+  respuesta es inválida, se registra un evento `failed` con imagen y metadata,
+  sin reporte ni datos de sospechosos, siempre que sea posible persistirlo.
+- **RF-2.5:** un fallo al codificar la captura, iniciar el hilo o registrar el
+  evento se informa mediante el estado de incidencia y los logs; no garantiza
+  la creación de un evento.
 
-### RF-3 — Enfriamiento tras un envío a n8n
+### RF-3 — Bloqueo y pausa global
 
-- **RF-3.1**: CUANDO el sistema envíe una detección confirmada a n8n (sin
-  importar si termina en incidencia real, descartada o fallida), EL SISTEMA
-  DEBERÁ esperar **15 segundos** antes de permitir el inicio de un nuevo
-  seguimiento de confirmación (RF-1.1).
-- **RF-3.2**: MIENTRAS dure el enfriamiento de 15 segundos, EL SISTEMA
-  DEBERÁ ignorar cualquier nueva detección de arma, sin iniciar seguimiento
-  ni registrar nada.
+- **RF-3.1:** mientras se realiza la verificación y su registro no se inicia
+  otro conteo; captura e inferencia continúan.
+- **RF-3.2:** al terminar el flujo, cualquiera sea el resultado, se esperan
+  dos segundos reales medidos con reloj monotónico antes de iniciar otro
+  conteo. No se programa una cola de candidatas.
+- **RF-3.3:** cambiar o detener la fuente no cancela una verificación ya
+  iniciada ni elimina su pausa. No hay deduplicación por objeto: un arma que
+  siga visible puede generar otra incidencia tras la pausa y una nueva
+  secuencia válida.
+- **RF-3.4:** con `DEBUG_DISABLE_EVENTS` activado se omiten confirmación,
+  verificación y registro, pero continúan inferencia y vista previa.
 
 ## Datos persistidos
 
-Solo se persiste un evento cuando: (a) n8n confirma `is_real_incident: true`,
-o (b) el envío a n8n falla/hace timeout/responde inválido (RF-2.5). En
-ambos casos se guarda:
+`detection_events` conserva la imagen íntegra y la metadata para resultados
+`done` y `failed`. El reporte y los datos de sospechosos son nulos ante fallo;
+no se crea fila para conteos incompletos o resultados `false`. El esquema
+admite también `pending` por compatibilidad, aunque este flujo crea eventos con
+estado final. `DEBUG_DISABLE_EVENTS` no elimina eventos existentes.
 
-- Fecha y hora del último frame confirmado.
-- Captura de imagen del último frame (íntegra, sin difuminado).
-- Clase detectada y nivel de confianza (del último frame).
-- Estado del análisis: **realizado** o **fallido**.
-- `report_text`, `suspects_number` y `suspects_description` (solo cuando el
-  análisis fue realizado; vacíos/nulos si fue fallido).
+La persistencia de imágenes sensibles está sujeta a la constitución. Esta
+implementación no demuestra por sí sola acceso por rol, auditoría de consultas
+ni purga automática a 30 días; no deben considerarse validados por esta spec.
 
-No se persiste nada cuando: el seguimiento se descarta por no confirmarse en
-3 frames (RF-1.3), se interrumpe por cambio/caída de fuente (RF-1.5), o n8n
-responde `is_real_incident: false` (RF-2.4).
+## Casos límite y limitaciones
 
-## Casos límite
-
-- Arma visible de forma continua durante varios minutos → cada incidencia
-  enviada activa 15 s de enfriamiento antes de volver a evaluar; no hay
-  deduplicación adicional más allá de eso.
-- El arma desaparece en el 2.º o 3.º frame de la ventana de confirmación →
-  se descarta sin generar evento ni tráfico a n8n.
-- n8n responde con `is_real_incident` ausente, como texto o `null` → se
-  trata como respuesta inválida (RF-2.5, evento fallido).
-- n8n tarda más de lo esperado por el análisis LLM y agota el timeout
-  configurado → se trata igual que un fallo (RF-2.5).
-- La fuente de video cambia o se detiene justo durante la ventana de
-  confirmación → se descarta el seguimiento en curso (RF-1.5).
-- Reinicio del backend mientras hay un seguimiento en memoria en curso → se
-  pierde ese seguimiento (no persistido); comportamiento aceptado, no
-  requiere recuperación de estado.
+- A 5 FPS regulares, las cinco muestras abarcan 800 ms sin margen para
+  demoras; con una tasa menor o variable pueden no caber en la ventana;
+  un arma visible entre muestras puede no detectarse.
+- Una muestra sin arma o un cambio de fuente interrumpe el conteo pendiente.
+- Una verificación en curso sobrevive al cambio de fuente; su resultado aún
+  puede registrarse y bloquea un nuevo conteo durante la pausa.
+- Si faltan `is_real_incident`, un booleano válido o los campos obligatorios
+  de un resultado positivo, se considera fallo de análisis.
+- El reinicio del backend pierde el conteo y el estado de verificación en
+  memoria; no hay recuperación ni reintento automático.
+- La estrategia no garantiza detección ni reduce duplicados por identidad del
+  objeto. La capacidad del modelo para cada tipo de arma no está validada aquí.
 
 ## Fuera de alcance
 
-- Modificar el pipeline de inferencia YOLO existente.
-- Modificar el flujo de n8n en sí (se asume que ya expone
-  `is_real_incident`, `report_text`, `suspects_number` y
-  `suspects_description` en su respuesta final).
-- Deduplicación o correlación de incidencias más allá del enfriamiento fijo
-  de 15 segundos.
-- Persistir capturas o metadata de detecciones descartadas (no confirmadas,
-  interrumpidas o marcadas como no reales por n8n).
-- Reintento automático ante fallo o timeout del webhook de n8n.
-- Notificaciones (Telegram u otro canal): siguen a cargo del flujo de n8n,
-  fuera de esta spec.
-- Hacer configurable desde la UI el número de frames de confirmación o la
-  duración del enfriamiento (son valores fijos de configuración/código).
-- Procesar varias detecciones/incidencias en paralelo (solo una activa a la
-  vez, ver RF-3).
+- Seguimiento de objetos, deduplicación por identidad y múltiples fuentes
+  simultáneas.
+- Evaluación formal, reentrenamiento o reemplazo del modelo; el ajuste de
+  inferencia y confianza se describe en la spec 002.
+- Reintentos o colas de verificación, y notificaciones externas.
+- Configuración de la ventana, cantidad de muestras o pausa desde la interfaz.
 
 ## Criterios de finalización
 
-1. Una detección de arma que se mantiene en 3 frames consecutivos dispara un
-   único envío a n8n con la captura del último frame; si el arma desaparece
-   en el 2.º o 3.º frame, no se envía nada ni se registra evento.
-2. El envío a n8n espera la respuesta síncrona del nodo "Respond to
-   Webhook" antes de continuar.
-3. `is_real_incident: true` → se crea un evento consultable en el panel de
-   reportes con `report_text`, `suspects_number` y `suspects_description`.
-4. `is_real_incident: false` → no queda ningún registro nuevo en la base de
-   datos.
-5. Fallo, timeout o respuesta inválida de n8n → se crea un evento marcado
-   como análisis fallido, con la imagen del último frame pero sin reporte
-   ni datos de sospechosos.
-6. Tras cada envío a n8n (cualquiera sea el resultado), pasan 15 segundos de
-   enfriamiento antes de que una nueva detección pueda iniciar otro
-   seguimiento de confirmación.
-7. Verificación manual de los puntos 1-6 (con n8n real o un stub que
-   simule sus respuestas) confirma el comportamiento de extremo a extremo.
+1. Verificar cinco muestras positivas consecutivas dentro de 800 ms, incluido
+   el límite, confirmación inmediata y evidencia de la quinta; comprobar negativa, vencimiento,
+   distintas armas y cambio de fuente.
+2. Comprobar que la inferencia continúa durante la verificación, que no se
+   inicia otro conteo durante ella ni durante los 2 s posteriores, y que una
+   verificación ya iniciada sobrevive al cambio de fuente.
+3. Verificar `true` → `done`, `false` → sin evento, y fallo o respuesta
+   inválida → `failed`; comprobar que los errores de codificación o
+   persistencia se informan.
+4. Completar una verificación manual de extremo a extremo con OpenAI y casos
+   positivos, negativos y falsos positivos, sin datos sensibles reales.
 
-## Dudas abiertas
-
-- Ninguna
-
+Las comprobaciones simuladas realizadas cubren parte del flujo; no sustituyen
+estos criterios de aceptación ni constituyen una evaluación del modelo.

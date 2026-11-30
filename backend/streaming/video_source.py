@@ -9,9 +9,7 @@ import numpy as np
 class VideoSourcePort(ABC):
     """Puerto común que deben implementar los adaptadores de fuente de video.
 
-    Homogeneiza fuentes "pull" (archivo, que se leen con OpenCV) y "push"
-    (cámara, que empuja frames desde el navegador) detrás de la misma
-    interfaz: quien consume la fuente solo se suscribe con `on_frame`.
+    El timestamp corresponde al tiempo de video o al reloj monotónico.
     """
 
     @abstractmethod
@@ -23,6 +21,14 @@ class VideoSourcePort(ABC):
         """Libera el recurso de la fuente. Debe poder llamarse más de una vez."""
 
     @abstractmethod
-    def on_frame(self, callback: Callable[[np.ndarray], None]) -> None:
+    def on_frame(self, callback: Callable[[np.ndarray, float], None]) -> None:
         """Registra el callback que recibirá cada frame entregado por la fuente."""
+
+    @abstractmethod
+    def on_end(self, callback: Callable[[], None]) -> None:
+        """Registra el callback de finalización natural."""
+
+    @abstractmethod
+    def on_error(self, callback: Callable[[str], None]) -> None:
+        """Registra el callback de fallo."""
 

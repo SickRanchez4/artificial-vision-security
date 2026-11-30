@@ -114,27 +114,13 @@ export function deleteVideoSource() {
   return apiRequest('/api/streaming/source', { method: 'DELETE' })
 }
 
-/** Crea una sesión de fuente "cámara" en el backend (RF-1, RF-3). */
-export function createLiveSource() {
+export function createLiveSource(source) {
   return apiRequest('/api/streaming/source', {
     method: 'POST',
-    body: JSON.stringify({ type: 'live' }),
+    body: JSON.stringify(source),
   })
 }
 
-/** Consulta el estado de la fuente activa (RF-6). */
 export function getSourceStatus() {
   return apiRequest('/api/streaming/source/status')
-}
-
-/**
- * Informa al backend de un error detectado en el navegador (cámara perdida,
- * permiso revocado en caliente) para que cierre la sesión con ese mensaje,
- * sin reintento automático (RF-3.4, RF-6).
- */
-export function reportSourceError(message) {
-  return apiRequest('/api/streaming/source/error', {
-    method: 'POST',
-    body: JSON.stringify({ message }),
-  })
 }

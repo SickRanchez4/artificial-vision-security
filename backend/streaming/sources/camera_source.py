@@ -1,14 +1,11 @@
-"""Adaptador de fuente de video para la cámara del navegador (RF-3).
-
-A diferencia de `FileVideoSource`, esta fuente no abre ningún recurso propio
-en el backend: los frames llegan "empujados" desde el navegador (uno por
-llamada a `POST /api/streaming/camera-frame`) y simplemente se reenvían al
-callback registrado con `on_frame`.
-"""
+"""Fuentes de cámara USB y RTSP abiertas en el backend."""
 
 import logging
+import threading
+import time
 from collections.abc import Callable
 
+import cv2
 import numpy as np
 
 from backend.streaming.video_source import VideoSourcePort
@@ -17,30 +14,69 @@ logger = logging.getLogger(__name__)
 
 
 class CameraVideoSource(VideoSourcePort):
-    def __init__(self):
-        self._frame_callback: Callable[[np.ndarray], None] | None = None
-        self._active = False
+    def __init__(self, source: int | str):
+        self.is_live = True
+        self._source = source
+        self._capture = None
+        self._thread: threading.Thread | None = None
+        self._stopped = threading.Event()
+        self._frame_callback: Callable[[np.ndarray, float], None] | None = None
+        self._error_callback: Callable[[str], None] | None = None
 
-    def start(self) -> None:
-        self._active = True
-
-    def stop(self) -> None:
-        self._active = False
-
-    def on_frame(self, callback: Callable[[np.ndarray], None]) -> None:
+    def on_frame(self, callback: Callable[[np.ndarray, float], None]) -> None:
         self._frame_callback = callback
 
-    @property
-    def is_active(self) -> bool:
-        return self._active
+    def on_end(self, callback: Callable[[], None]) -> None:
+        pass
 
-    def push_frame(self, frame: np.ndarray) -> bool:
-        """Entrega un frame recibido del navegador al callback registrado.
+    def on_error(self, callback: Callable[[str], None]) -> None:
+        self._error_callback = callback
 
-        Devuelve `False` si la fuente no está activa (por ejemplo, ya se
-        detuvo o cambió de fuente), para que el endpoint responda `409`.
-        """
-        if not self._active or self._frame_callback is None:
-            return False
-        self._frame_callback(frame)
-        return True
+    def start(self) -> None:
+        self._stopped.clear()
+        if isinstance(self._source, str):
+            self._capture = cv2.VideoCapture(
+                self._source,
+                cv2.CAP_FFMPEG,
+                [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 5000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 3000],
+            )
+        else:
+            self._capture = cv2.VideoCapture(self._source)
+        if not self._capture.isOpened():
+            self._capture.release()
+            self._capture = None
+            raise RuntimeError("No se pudo abrir la fuente de video.")
+        self._thread = threading.Thread(target=self._run, daemon=True, name="live-video-source")
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stopped.set()
+        thread = self._thread
+        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+            thread.join(timeout=5)
+            if thread.is_alive():
+                raise RuntimeError("La fuente de video no se detuvo a tiempo.")
+        if self._capture is not None:
+            self._capture.release()
+            self._capture = None
+
+    def _run(self) -> None:
+        error = None
+        try:
+            capture = self._capture
+            if capture is None:
+                raise RuntimeError("La fuente de video no está abierta.")
+            while not self._stopped.is_set():
+                success, frame = capture.read()
+                if not success:
+                    if not self._stopped.is_set():
+                        error = "Se perdió la conexión con la fuente de video."
+                    break
+                if self._frame_callback is not None:
+                    self._frame_callback(frame, time.monotonic())
+        except Exception:
+            logger.exception("Error procesando la fuente de video en vivo.")
+            error = "No se pudo procesar la fuente de video."
+        finally:
+            if error and self._error_callback:
+                self._error_callback(error)
