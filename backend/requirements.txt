@@ -1,11 +1,13 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 Flask==3.1.2
+gunicorn==23.0.0
 opencv-python==4.12.0.88
 openai==1.109.1
+torch==2.15.0+cpu
+torchvision==0.29.2+cpu
 ultralytics==8.3.199
-git+https://github.com/ultralytics/CLIP.git
+git+https://github.com/ultralytics/CLIP.git@a13192f8cb767260d7dfd98c843b0716593169e7
 
-# Nota: ultralytics instala PyTorch en su variante CPU por defecto. Para
-# usar GPU NVIDIA (CUDA), instalar manualmente después de este archivo:
-#   pip install --force-reinstall torch torchvision --index-url https://download.pytorch.org/whl/cu124
-# y luego reinstalar numpy<2.3 si queda un conflicto con opencv-python:
-#   pip install "numpy<2.3.0,>=2"
+# Docker usa versiones CPU fijadas. Para GPU, reemplaza ambos pins por los
+# builds compatibles con tu plataforma, siguiendo https://pytorch.org/get-started/locally/.

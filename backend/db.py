@@ -78,10 +78,22 @@ def init_database() -> None:
 
         username = current_app.config["APP_USERNAME"]
         password_hash = generate_password_hash(current_app.config["APP_PASSWORD"])
-        connection.execute(
-            "INSERT OR IGNORE INTO users (username, password_hash) VALUES (?, ?)",
-            (username, password_hash),
-        )
+        users = connection.execute("SELECT id FROM users ORDER BY id").fetchall()
+        if len(users) > 1:
+            raise RuntimeError(
+                "No se pueden sincronizar las credenciales: la base contiene "
+                "más de una cuenta de usuario."
+            )
+        if users:
+            connection.execute(
+                "UPDATE users SET username = ?, password_hash = ? WHERE id = ?",
+                (username, password_hash, users[0]["id"]),
+            )
+        else:
+            connection.execute(
+                "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+                (username, password_hash),
+            )
 
 
 def _ensure_detection_events_table(connection: sqlite3.Connection) -> None:
@@ -123,7 +135,9 @@ def _ensure_detection_events_table(connection: sqlite3.Connection) -> None:
     if "confidence >=" not in existing["sql"]:
         return  # Ya no tiene el CHECK de umbral mínimo.
 
-    logger.warning("Quitando el CHECK de umbral mínimo de confidence en detection_events.")
+    logger.warning(
+        "Quitando el CHECK de umbral mínimo de confidence en detection_events."
+    )
     connection.execute("ALTER TABLE detection_events RENAME TO detection_events_old")
     connection.execute(schema)
     old_rows = connection.execute("SELECT * FROM detection_events_old").fetchall()
@@ -159,4 +173,8 @@ def find_user_by_username(username: str):
         ).fetchone()
         if row is None:
             return None
-        return {"id": row["id"], "username": row["username"], "password_hash": row["password_hash"]}
+        return {
+            "id": row["id"],
+            "username": row["username"],
+            "password_hash": row["password_hash"],
+        }

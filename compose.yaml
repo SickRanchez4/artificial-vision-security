@@ -1,0 +1,45 @@
+services:
+  app:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${APP_PORT:-5000}:5000"
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Define OPENAI_API_KEY en .env}
+      APP_SECRET_KEY: ${APP_SECRET_KEY:?Define APP_SECRET_KEY en .env}
+      APP_USERNAME: ${APP_USERNAME:?Define APP_USERNAME en .env}
+      APP_PASSWORD: ${APP_PASSWORD:?Define APP_PASSWORD en .env}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-6-luna}
+      OPENAI_IMAGE_MODEL: ${OPENAI_IMAGE_MODEL:-gpt-6-luna}
+      OPENAI_TIMEOUT_SECONDS: ${OPENAI_TIMEOUT_SECONDS:-30}
+      DETECTION_FPS: ${DETECTION_FPS:-8}
+      PREVIEW_FPS: ${PREVIEW_FPS:-15}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      YOLO_MODEL_PATH: ${YOLO_MODEL_PATH:-/app/backend/yolov8s-security.pt}
+      SQLITE_DB_PATH: /data/avs.db
+      VIDEO_UPLOAD_TMP_DIR: /tmp/avs-uploads
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - avs_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=512m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/healthz', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+volumes:
+  avs_data:

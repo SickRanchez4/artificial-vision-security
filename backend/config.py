@@ -17,7 +17,9 @@ class Config:
     APP_USERNAME = os.getenv("APP_USERNAME", "user@demo.com")
     APP_PASSWORD = os.getenv("APP_PASSWORD", "password")
     APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:5000")
-    VIDEO_UPLOAD_TMP_DIR = os.getenv("VIDEO_UPLOAD_TMP_DIR", str(_BACKEND_DIR / "_uploads"))
+    VIDEO_UPLOAD_TMP_DIR = os.getenv(
+        "VIDEO_UPLOAD_TMP_DIR", str(_BACKEND_DIR / "_uploads")
+    )
     # Margen para el multipart; el archivo se valida por separado a 256 MB.
     MAX_CONTENT_LENGTH = 257 * 1024 * 1024
     YOLO_MODEL_PATH = os.getenv("YOLO_MODEL_PATH", "yolov8s-security.pt")
@@ -36,6 +38,7 @@ class Config:
     OPENAI_CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-6-luna")
     OPENAI_IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "gpt-6-luna")
     OPENAI_TIMEOUT_SECONDS = int(os.getenv("OPENAI_TIMEOUT_SECONDS", "30"))
+    STRICT_MODEL_STARTUP = _get_bool("STRICT_MODEL_STARTUP", False)
 
     # Modo debug: corta el registro de eventos para poder ajustar
     # la visualización de los recuadros sin generar datos. No borra nada

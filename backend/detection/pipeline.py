@@ -62,6 +62,8 @@ class DetectionPipeline:
             except Exception:
                 self._inference_error = "No se pudo cargar el modelo de detección."
                 logger.exception("No se pudo precargar el modelo de detección.")
+                if self.app.config["STRICT_MODEL_STARTUP"]:
+                    raise
         threading.Thread(target=self._run, daemon=True, name="detection-worker").start()
 
     def wait_for_frame(self, timeout: float = 2.0) -> tuple[bytes, bool]:
@@ -76,9 +78,15 @@ class DetectionPipeline:
                 "inference_error": self._inference_error,
                 "incident_error": self._incident_error,
                 "inference_ready": self._inference_count > 0,
-                "capture_fps": round(self._capture_count / elapsed, 2) if elapsed else 0,
-                "preview_fps": round(self._preview_count / elapsed, 2) if elapsed else 0,
-                "inference_fps": round(self._inference_count / elapsed, 2) if elapsed else 0,
+                "capture_fps": round(self._capture_count / elapsed, 2)
+                if elapsed
+                else 0,
+                "preview_fps": round(self._preview_count / elapsed, 2)
+                if elapsed
+                else 0,
+                "inference_fps": round(self._inference_count / elapsed, 2)
+                if elapsed
+                else 0,
                 "frame_delay_seconds": self._frame_delay,
                 "video_position_seconds": self._video_position,
             }
@@ -98,7 +106,11 @@ class DetectionPipeline:
             self._frame_delay = None
             self._video_position = None
             self._work.notify_all()
-        source.on_frame(lambda frame, timestamp: self._handle_frame(frame, timestamp, generation, is_live))
+        source.on_frame(
+            lambda frame, timestamp: self._handle_frame(
+                frame, timestamp, generation, is_live
+            )
+        )
         try:
             source.start()
         except Exception:
@@ -125,10 +137,14 @@ class DetectionPipeline:
 
     def wait_for_pending(self, source: VideoSourcePort) -> None:
         with self._work:
-            while self._active_source is source and (self._pending is not None or self._busy):
+            while self._active_source is source and (
+                self._pending is not None or self._busy
+            ):
                 self._work.wait()
 
-    def _handle_frame(self, frame, timestamp: float, generation: int, is_live: bool) -> None:
+    def _handle_frame(
+        self, frame, timestamp: float, generation: int, is_live: bool
+    ) -> None:
         now = time.monotonic()
         with self._work:
             if generation != self._generation:
@@ -159,7 +175,9 @@ class DetectionPipeline:
                 while self._pending is None:
                     self._work.wait()
                 if self._pending[3]:
-                    delay = 1 / self.app.config["DETECTION_FPS"] - (time.monotonic() - self._last_inference)
+                    delay = 1 / self.app.config["DETECTION_FPS"] - (
+                        time.monotonic() - self._last_inference
+                    )
                     if delay > 0:
                         self._work.wait(timeout=delay)
                         continue
@@ -186,14 +204,18 @@ class DetectionPipeline:
                         self._inference_count += 1
                         confirmed = None
                         if not self.app.config.get("DEBUG_DISABLE_EVENTS"):
-                            confirmed = self._incident_tracker.observe(frame, detections, timestamp)
+                            confirmed = self._incident_tracker.observe(
+                                frame, detections, timestamp
+                            )
                         if confirmed is not None:
                             self._start_verification(confirmed)
                         now = time.monotonic()
                         if (
-                            (self._last_published_timestamp is None or timestamp >= self._last_published_timestamp)
-                            and now - self._last_preview >= 1 / self.app.config["PREVIEW_FPS"]
-                        ):
+                            self._last_published_timestamp is None
+                            or timestamp >= self._last_published_timestamp
+                        ) and now - self._last_preview >= 1 / self.app.config[
+                            "PREVIEW_FPS"
+                        ]:
                             self._publish(draw_detections(frame, detections), True)
                             self._preview_count += 1
                             self._last_preview = now
@@ -213,19 +235,30 @@ class DetectionPipeline:
         try:
             success, encoded = cv2.imencode(".jpg", confirmed.frame)
             if not success:
-                raise RuntimeError("No se pudo codificar el frame confirmado como JPEG.")
+                raise RuntimeError(
+                    "No se pudo codificar el frame confirmado como JPEG."
+                )
             threading.Thread(
                 target=self._verify_and_register_incident,
-                args=(uuid4(), datetime.now(timezone.utc), confirmed.detection, encoded.tobytes()),
+                args=(
+                    uuid4(),
+                    datetime.now(timezone.utc),
+                    confirmed.detection,
+                    encoded.tobytes(),
+                ),
                 daemon=True,
             ).start()
         except Exception:
             logger.exception("No se pudo iniciar la verificación de la incidencia.")
             with self._work:
-                self._incident_error = "No se pudo iniciar la verificación de la incidencia."
+                self._incident_error = (
+                    "No se pudo iniciar la verificación de la incidencia."
+                )
                 self._incident_tracker.finish_verification()
 
-    def _verify_and_register_incident(self, event_id, detected_at: datetime, detection: dict, image: bytes) -> None:
+    def _verify_and_register_incident(
+        self, event_id, detected_at: datetime, detection: dict, image: bytes
+    ) -> None:
         try:
             with self.app.app_context():
                 try:
@@ -234,11 +267,23 @@ class DetectionPipeline:
                     logger.exception("Falló la verificación de la incidencia.")
                     result = None
                 if result is None:
-                    create_event(event_id, detected_at, detection["weapon_class"], detection["confidence"], image, analysis_status="failed")
+                    create_event(
+                        event_id,
+                        detected_at,
+                        detection["weapon_class"],
+                        detection["confidence"],
+                        image,
+                        analysis_status="failed",
+                    )
                 elif result["is_real_incident"]:
                     create_event(
-                        event_id, detected_at, detection["weapon_class"], detection["confidence"], image,
-                        analysis_status="done", report_text=result.get("report_text"),
+                        event_id,
+                        detected_at,
+                        detection["weapon_class"],
+                        detection["confidence"],
+                        image,
+                        analysis_status="done",
+                        report_text=result.get("report_text"),
                         suspects_number=result.get("suspects_number"),
                         suspects_description=result.get("suspects_description"),
                     )

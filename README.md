@@ -13,9 +13,9 @@ Aplicación web para monitorear una cámara o un video MP4 y consultar incidenci
 
 El modelo YOLO de detección de armas de fuego se entrenó en este [proyecto de Kaggle](https://www.kaggle.com/code/rastone/train-yolov8-weapon-detection-cctv/).
 
-## Ejecutar en Windows (PowerShell)
+## Ejecutar en modo local (Windows PowerShell)
 
-Requisitos: Python 3.12+, Node.js 20.19+ y Git. Desde la raíz del repositorio, abrir **dos terminales**.
+Requisitos: Python 3.12 o superior, Node.js 20.19 o superior y Git. Desde la raíz del repositorio, abrir **dos terminales**.
 
 **Terminal 1 — backend:**
 
@@ -33,11 +33,95 @@ El archivo del modelo debe estar en `backend/yolov8s-security.pt` (o indicar su 
 
 ```powershell
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
 Abrir la dirección que muestre Vite (normalmente `http://localhost:5173`). El frontend redirige las peticiones a la API de Flask en `http://localhost:5000`. Inicia sesión y selecciona un MP4 o una cámara en la pestaña de transmisión.
+
+En modo local, la cuenta inicial es `user@demo.com` con contraseña `password`, salvo que se configuren `APP_USERNAME` y `APP_PASSWORD`. Cambiar esas variables sincroniza la única cuenta administrada al reiniciar; una base con más de una cuenta requiere resolverse manualmente.
+
+## Despliegue con Docker Compose
+
+El despliegue usa una imagen `linux/amd64` con inferencia por CPU y un único contenedor: Flask sirve el frontend y la API desde el mismo origen. Se admite Docker Desktop en Windows x86-64 y macOS Intel, o Docker Engine en Linux x86-64. El host no necesita Python, Node.js, npm ni instalar dependencias de la aplicación.
+
+El contenedor se ejecuta como usuario no privilegiado, con el sistema de archivos raíz de solo lectura y escritura limitada al volumen de datos y a `/tmp`; no usa modo `privileged`. En la validación local, la imagen ocupó 2,10 GB; el contenedor consumió 256,7 MiB en reposo tras el arranque inicial y 546,4 MiB después de procesar un MP4 sintético. Son mediciones de referencia, no requisitos mínimos ni una medición de carga máxima.
+
+### Preparar el modelo y la configuración
+
+1. Obtén el archivo `yolov8s-security.pt` desde una fuente para la que tengas autorización y verifica su licencia y permiso de redistribución.
+2. Colócalo en `backend/yolov8s-security.pt`. El archivo está excluido de Git, pero es una entrada obligatoria del build; no se descarga automáticamente ni se monta al ejecutar el contenedor.
+3. Copia la plantilla y reemplaza todos los placeholders:
+
+   ```powershell
+   Copy-Item .env.example .env
+   notepad .env
+   ```
+
+   `APP_SECRET_KEY` debe ser largo, único y aleatorio. No publiques ni commitees `.env`; `.dockerignore` lo excluye del build.
+4. Construye y levanta la aplicación:
+
+   ```powershell
+   docker compose up --build -d
+   ```
+
+   Abre `http://localhost:5000` (o el puerto configurado en `APP_PORT`). Compose falla si falta una variable obligatoria; el contenedor también rechaza valores vacíos si se ejecuta fuera de Compose.
+
+### Variables de entorno
+
+| Variable | Requerida | Valor predeterminado / uso |
+|---|---:|---|
+| `OPENAI_API_KEY` | Sí | Clave de OpenAI para análisis y chat. |
+| `APP_SECRET_KEY` | Sí | Secreto único y no predecible para las sesiones Flask. |
+| `APP_USERNAME` | Sí | Usuario inicial y actualizado al reiniciar. |
+| `APP_PASSWORD` | Sí | Contraseña inicial y actualizada al reiniciar; SQLite conserva solo su hash. |
+| `APP_PORT` | No | `5000`; puerto publicado en el host, el contenedor siempre escucha en `5000`. |
+| `OPENAI_CHAT_MODEL` | No | `gpt-6-luna`. |
+| `OPENAI_IMAGE_MODEL` | No | `gpt-6-luna`. |
+| `OPENAI_TIMEOUT_SECONDS` | No | `30`. |
+| `DETECTION_FPS` | No | `8`. |
+| `PREVIEW_FPS` | No | `15`. |
+| `SESSION_COOKIE_SECURE` | No | `false`; usar `true` cuando HTTPS termine delante del contenedor. |
+| `YOLO_MODEL_PATH` | No | `/app/backend/yolov8s-security.pt`; opción avanzada, no requerida para el despliegue estándar. |
+
+Compose configura internamente SQLite en `/data/avs.db` y los temporales de video en `/tmp/avs-uploads`. Los temporales no se guardan en el volumen persistente. `GET /healthz` comprueba la aplicación y una consulta SQLite, no la conexión con OpenAI.
+
+La clave de OpenAI se comprueba por presencia al arrancar; una clave inválida se detectará cuando se solicite una operación que use OpenAI. La aplicación administra una sola cuenta: si la base existente contiene varias cuentas, el arranque falla sin borrar ni modificar sus datos.
+
+### Operación y datos
+
+```powershell
+docker compose logs -f app
+docker compose stop
+docker compose start
+docker compose up --build -d
+docker compose down
+```
+
+La base SQLite persiste en el volumen `avs_data` al detener, recrear o actualizar el contenedor. Para respaldarla en Windows PowerShell, detén la aplicación antes de copiar:
+
+```powershell
+New-Item -ItemType Directory -Force .\backups
+docker compose stop app
+docker compose cp app:/data/avs.db .\backups\avs.db
+docker compose start app
+```
+
+Para restaurar un respaldo, detén el servicio, copia el archivo y vuelve a iniciarlo:
+
+```powershell
+docker compose stop app
+docker compose cp --archive .\backups\avs.db app:/data/avs.db
+docker compose start app
+```
+
+No reemplaces la base mientras la aplicación esté ejecutándose. `docker compose down` conserva el volumen; `docker compose down -v` elimina permanentemente la base y sus reportes/conversaciones.
+
+### Red y fuentes de video
+
+La configuración básica debe usarse solo en una red de confianza. Para acceso desde redes no confiables, configura HTTPS y termina TLS en infraestructura externa; activa `SESSION_COOKIE_SECURE=true`. El contenedor requiere salida HTTPS hacia OpenAI y conectividad hacia las cámaras RTSP.
+
+MP4 y RTSP accesible desde el contenedor se admiten en Docker Desktop. La cámara USB no se expone automáticamente: su uso requiere Docker Engine en Linux x86-64 y asignar el dispositivo del host al servicio `app` en `compose.yaml`, además de los permisos adecuados. USB no es un criterio de aceptación en Docker Desktop. ARM64 y aceleración GPU quedan fuera de esta versión.
 
 ## Fuentes y procesamiento
 
