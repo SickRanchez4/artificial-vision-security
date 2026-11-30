@@ -45,7 +45,7 @@ automatizadas ni dependencias fuera del plan: la comprobación es manual.
 - [x] **T-05 · Configuración del cliente OpenAI.** Comprobar la
 	dependencia oficial `openai` en `backend/requirements.txt` y configurar
 	en `backend/config.py` clave solo desde variable de entorno, modelo
-	`gpt-5.4-mini` y timeout de 30 segundos; no dejar secretos en código.
+	`gpt-6-luna` y timeout de 30 segundos; no dejar secretos en código.
 	**RF:** RF-2.1, RF-4.1.
 	**Hecho cuando:** el backend toma la clave del entorno, usa ese modelo y
 	timeout, y no hay ninguna clave real incluida en los archivos del

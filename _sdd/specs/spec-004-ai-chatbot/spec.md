@@ -6,7 +6,7 @@ El panel de reportes (spec-003) permite ver las incidencias una por una,
 pero no permite hacer preguntas agregadas o de lenguaje natural sobre ellas
 ("¿cuántas incidencias hubo esta semana?", "¿qué reportó el último
 incidente?"). Esta spec añade un chatbot que responde ese tipo de preguntas
-usando el servicio de OpenAI (modelo `gpt-5.4-mini`) con acceso de solo
+usando el servicio de OpenAI (modelo `gpt-6-luna`) con acceso de solo
 lectura a los datos de incidencias ya persistidos en SQLite local.
 
 Existía una implementación previa del chat que delegaba la pregunta a un
@@ -49,7 +49,7 @@ y borrarlo desde el chat; nunca se envía al modelo como contexto.
 
 - **RF-2.1**: CUANDO el usuario envíe una pregunta al endpoint de chat, EL
   SISTEMA DEBERÁ construir una sola llamada al servicio de OpenAI (modelo
-  `gpt-5.4-mini`) que incluya: los datos completos de la vista de
+  `gpt-6-luna`) que incluya: los datos completos de la vista de
   incidencias (RF-1) como contexto, y la pregunta del usuario.
 - **RF-2.2**: EL SISTEMA DEBERÁ devolver al usuario la respuesta en
   lenguaje natural generada por el modelo, sin procesamiento adicional del
@@ -176,7 +176,7 @@ consulten la vista de incidencias ya vacía.
    incidencias relevantes (sin la imagen binaria) y el chatbot la usa como
    contexto en cada pregunta.
 2. Al hacer una pregunta al chatbot, el backend llama directamente a la
-   API de OpenAI (modelo `gpt-5.4-mini`) con ese contexto y la pregunta, sin
+   API de OpenAI (modelo `gpt-6-luna`) con ese contexto y la pregunta, sin
    pasar por n8n.
 3. Con incidencias registradas, el chatbot responde en lenguaje natural
    preguntas agregadas o puntuales usando esos datos (por ejemplo, cantidad

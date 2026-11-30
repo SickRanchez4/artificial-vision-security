@@ -3,7 +3,7 @@
 1. Reutilizar la librería `openai` ya declarada: enviar el JPEG como
    `image_url` con data URI base64 a Chat Completions y solicitar JSON.
    Validar la respuesta antes de entregarla al pipeline; `None` señala
-   un fallo. Modelo independiente `OPENAI_IMAGE_MODEL=gpt-4o` y timeout
+   un fallo. Modelo independiente `OPENAI_IMAGE_MODEL=gpt-6-luna` y timeout
    compartido con el chat; nunca registrar la imagen ni la clave.
 2. Mantener en el pipeline la decisión existente de persistencia:
    `true` → evento completo; `false` → descarte; `None` → evento fallido.

@@ -4,12 +4,13 @@ Esta spec reemplaza exclusivamente la verificación vía n8n de la spec-003
 (RF-2 y referencias de RF-3 al envío a n8n). La confirmación temporal,
 el enfriamiento, YOLO, la persistencia y la interfaz siguen como están.
 El chat continúa usando su propio modelo configurado en spec-004.
+Las reglas vigentes de confirmación y pausa se detallan en las specs 002 y 003.
 
 ## Requisitos
 
 - **RF-1:** Tras confirmar la detección, el backend envía el JPEG íntegro
   del último frame y la clase, confianza y fecha/hora a OpenAI con el
-  modelo `gpt-4o` por defecto, configurable mediante
+  modelo `gpt-6-luna` por defecto, configurable mediante
   `OPENAI_IMAGE_MODEL`. La clave procede de `OPENAI_API_KEY` y el timeout
   de `OPENAI_TIMEOUT_SECONDS`; no llegan claves ni llamadas a Vue.
 - **RF-2:** La respuesta del modelo debe ser JSON con
@@ -34,14 +35,14 @@ El chat continúa usando su propio modelo configurado en spec-004.
 Con una base de datos temporal, comprobar respuestas simuladas del cliente
 OpenAI para caso real, falso, fallo de proveedor y respuesta inválida;
 verificar imagen, datos y estado en SQLite. Comprobar que el JPEG y los
-metadatos van a `gpt-4o` por defecto, que la configuración permite cambiar
+metadatos van a `gpt-6-luna` por defecto, que la configuración permite cambiar
 el modelo y que no quedan llamadas a n8n. Para probar el modelo real
 se requiere clave válida y una captura de prueba, sin usar imágenes
 sensibles reales ni alterar la base de datos local del usuario.
 
 ## Fuera de alcance
 
-- Cambiar el umbral de YOLO, el número de frames de confirmación o los
-  15 segundos de enfriamiento.
+- Cambiar el umbral de YOLO o definir las reglas de confirmación y pausa,
+  que corresponden a las specs 002 y 003.
 - Crear un canal nuevo de alertas o notificaciones externas.
 - Cambiar el modelo o el flujo del chatbot.

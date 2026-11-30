@@ -17,7 +17,7 @@ ampliación de este POC.
 | `backend/events/repository.py` | Leer todas las filas de la vista para cada petición; no exponer blobs al chat. | RF-1.3 |
 | `backend/chat/repository.py` | Guardar mensajes, listar en orden y borrar por `conversation_id` mediante SQLite. | RF-5.1–5.4 |
 | `backend/chat/routes.py` | Validar la pregunta y el identificador, llamar a OpenAI con incidencias y pregunta actual, guardar el intercambio exitoso y exponer lectura/borrado del historial. | RF-2.1–2.4, RF-3.1, RF-4.1, RF-5.1–5.4 |
-| `backend/config.py` | Obtener la clave de OpenAI desde el entorno; fijar el modelo `gpt-5.4-mini` y el timeout de 30 s. | RF-2.1, RF-4.1 |
+| `backend/config.py` | Obtener la clave de OpenAI desde el entorno; fijar el modelo `gpt-6-luna` y el timeout de 30 s. | RF-2.1, RF-4.1 |
 | `backend/requirements.txt` | Declarar la librería oficial de Python de OpenAI. | RF-2.1 |
 | `frontend/src/views/ChatView.vue` y `frontend/src/services/api.js` | Mostrar el chat, cargar el historial tras recargar, enviar preguntas y ofrecer «Limpiar chat» a través de Flask. | RF-2.2, RF-3.1, RF-4.1, RF-5.2–5.3 |
 | `backend/integrations/n8n_client.py` | Mantener el análisis de incidencias vía n8n sin usar su función de chat en esta ruta. | Fuera de alcance |
@@ -92,7 +92,7 @@ usa para presentación, no para ampliar el contexto de OpenAI.
 ### 3.2 Consulta a OpenAI
 
 En cada `POST /api/chat`, el backend recupera la vista completa y envía
-**una sola petición** al modelo `gpt-5.4-mini` con el contexto de las
+**una sola petición** al modelo `gpt-6-luna` con el contexto de las
 incidencias y la pregunta actual. Cuando la vista está vacía, el contexto
 indica explícitamente que no hay incidencias y se realiza igualmente la
 petición. No se adjuntan imágenes ni turnos anteriores; el modelo no
@@ -135,7 +135,7 @@ filtra el contenido de la respuesta.
 - Flask, SQLite (`sqlite3`) y Vue 3: existentes; sin dependencias nuevas
   para el frontend ni servicio n8n adicional para chat.
 - `OPENAI_API_KEY`, `OPENAI_CHAT_MODEL` (valor predeterminado
-	`gpt-5.4-mini`) y `OPENAI_TIMEOUT_SECONDS` (30 s) son opciones del
+	`gpt-6-luna`) y `OPENAI_TIMEOUT_SECONDS` (30 s) son opciones del
 	backend. No se documentan valores secretos en este plan.
 
 ## 6. Cobertura de requisitos
@@ -163,7 +163,7 @@ la UI, la API y SQLite:
 1. Con incidencias reales, verificar que la vista expone exactamente los
 	campos de RF-1 y no `image`; comprobar que una pregunta puntual y otra
 	agregada devuelven respuestas usando los datos disponibles.
-2. Comprobar que la llamada del chat va a OpenAI, modelo `gpt-5.4-mini`,
+2. Comprobar que la llamada del chat va a OpenAI, modelo `gpt-6-luna`,
 	sin webhook de n8n ni datos binarios y con la clave solo en el backend.
 3. Con vista vacía, preguntar por incidencias: comprobar que se consulta
 	al modelo y se comunica que no hay datos.
