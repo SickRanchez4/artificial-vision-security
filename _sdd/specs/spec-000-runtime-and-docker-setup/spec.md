@@ -26,7 +26,7 @@ documentos de esta spec.
 
 ## Usuarios
 
-- **Operador o administrador:** configura las credenciales y la clave de
+- **Responsable del despliegue:** configura las credenciales y la clave de
   OpenAI, inicia la aplicación y conserva los datos entre reinicios.
 - **Desarrollador:** ejecuta la aplicación localmente y construye una imagen
   Docker reproducible sin cambiar la lógica del producto.

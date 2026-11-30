@@ -14,9 +14,9 @@ logger = logging.getLogger(__name__)
 @contextmanager
 def get_connection():
     connection = sqlite3.connect(current_app.config["SQLITE_DB_PATH"], timeout=5)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
     try:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
         yield connection
         connection.commit()
     except Exception:

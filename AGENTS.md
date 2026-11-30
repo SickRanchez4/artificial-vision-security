@@ -11,7 +11,8 @@ backend **Flask** (API REST + toda la lógica), frontend **Vue.js** (solo presen
 ## Comandos
 - Ejecutar backend: `flask --app backend/app run --debug`
 - Ejecutar frontend: `npm run dev` (desde `frontend/`)
-- Lint/formato: `ruff check . && ruff format .` (backend) · `npm run lint` (frontend)
+- Lint/formato: `ruff check . && ruff format .` (desde `backend/`)
+- Validar frontend: `npm run build` (desde `frontend/`; no hay script de lint configurado)
 
 ## Estilo y convenciones
 - Python 3.12+ (Flask), Vue 3 con Composition API.
@@ -20,7 +21,8 @@ backend **Flask** (API REST + toda la lógica), frontend **Vue.js** (solo presen
 - Nombres: `snake_case` en Python, `camelCase` en JS, `PascalCase` en componentes Vue.
 
 ## Reglas
-- Lee `_sdd/constitution.md` y la spec activa (`_sdd/specs/spec.md`) antes de tocar código.
+- Lee `_sdd/constitution.md` y la spec activa en su carpeta dentro de `_sdd/specs/`
+  antes de tocar código.
 - No implementes funcionalidad que no exista en la spec; si hay que desviarse,
   primero se actualiza la spec.
 - No añadas dependencias, frameworks ni servicios fuera del stack fijado
