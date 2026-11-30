@@ -134,6 +134,31 @@ del umbral de confianza, ni las conversaciones del chatbot.
   **5 segundos**, exigencia acorde a un entorno de demostración.
 - **RNF-4**: La caída de cualquier dependencia externa (fuente de video, flujo
   n8n) no debe impedir el uso del resto de la app.
+- **RNF-5**: La interfaz debe conservar la identidad azul noche y verde
+  azulado existente, con jerarquía visual consistente y presentación ejecutiva
+  en login, transmisión, reportes y chatbot.
+- **RNF-6**: Cada vista debe distinguir claramente sus estados relevantes de
+  carga, vacío, error y operación; los estados importantes no deben
+  comunicarse únicamente mediante color.
+- **RNF-7**: Los cambios de vista e interacciones pueden usar animaciones
+  breves y discretas, sin retrasar acciones ni ocultar información; deben
+  respetar `prefers-reduced-motion`.
+- **RNF-8**: Los controles y contenidos deben reorganizarse en espacios
+  reducidos sin perder sus etiquetas, acciones principales ni estados; esto
+  no declara soporte móvil para las fuentes de video.
+
+## Lineamientos de UI/UX
+
+- Mantener la paleta azul noche/verde azulado y refinar sus tonalidades para
+  mejorar contraste, jerarquía y legibilidad.
+- Mantener navegación y patrones de interacción coherentes entre las cuatro
+  vistas principales; priorizar transmisión y estado operativo, después
+  reportes y consultas.
+- Presentar controles, errores, carga, vacíos y confirmaciones con textos en
+  español y retroalimentación visible.
+- Limitar la animación a transiciones y detalles decorativos sutiles; no usar
+  movimiento para simular detecciones, actividad o disponibilidad inexistente.
+- No cambiar contratos de API ni añadir dependencias como parte del rediseño.
 
 ## Casos límite
 

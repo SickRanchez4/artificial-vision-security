@@ -51,6 +51,19 @@ frontend/
 - El bucle de detección corre en el servidor como hilo del backend, independiente
   de que haya navegadores conectados (caso límite "sesión expirada").
 
+### Presentación de la interfaz
+
+- Conservar la identidad azul noche y verde azulado, con tonalidades y
+  jerarquía visual consistentes en login, transmisión, reportes y chatbot.
+- Dar prioridad visual al estado real de la fuente y el análisis; distinguir
+  sin ambigüedad estados activos, inactivos y de error.
+- Proporcionar estados de carga, error y vacío en cada flujo aplicable, con
+  acciones de recuperación claras y textos en español.
+- Aplicar transiciones breves, no funcionales y compatibles con
+  `prefers-reduced-motion`; no simular actividad o resultados.
+- Reorganizar componentes para anchos estrechos sin declarar soporte móvil de
+  fuentes de video ni cambiar contratos de API o dependencias.
+
 ## 2. Modelo de datos (SQLite)
 
 Dos tablas: `users` y `detection_events`. Los mensajes del chatbot no se

@@ -137,3 +137,12 @@ completadas las anteriores. Verificación manual (constitución, principio 4).
   **Hecho cuando:** los 7 criterios de finalización de `spec.md` se cumplen en
   una demo continua y los checks de AGENTS.md pasan (`grep openai|yolo` en
   `frontend/` → 0; identificadores en inglés, textos en español).
+
+- [x] **T-18 · Renovación UI/UX ejecutiva** — Unificar el sistema visual de
+  login, transmisión, reportes y chatbot; mejorar jerarquía, estados y
+  responsividad; añadir animaciones discretas que respeten movimiento
+  reducido. Mantener la paleta azul noche/verde azulado, contratos de API y
+  comportamiento funcional existente; no añadir dependencias. *(RNF-5–8)*
+  **Hecho cuando:** los flujos principales son legibles y consistentes en
+  escritorio y espacios reducidos; carga, error, vacío y estado operativo se
+  distinguen; navegación y acciones existentes siguen funcionando.
