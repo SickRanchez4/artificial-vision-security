@@ -27,5 +27,5 @@ evaluación del modelo. El diseño anterior de n8n y tres frames fue sustituido.
   real, fallo de persistencia o codificación y casos positivos, negativos y
   falsos positivos sin datos sensibles reales.
 - [ ] Registrar los criterios verificados antes del commit. La evaluación del
-  modelo, la auditoría de acceso y la purga automática no están validadas por
-  estas tareas.
+  modelo no está validada por estas tareas. La purga de 30 días se valida
+  por separado según T-19 de la spec 001.

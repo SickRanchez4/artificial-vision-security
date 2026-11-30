@@ -12,7 +12,9 @@ class ConfirmedIncident:
 
 
 class IncidentConfirmationTracker:
-    def __init__(self, confirmation_frames: int, window_seconds: float, cooldown_seconds: float):
+    def __init__(
+        self, confirmation_frames: int, window_seconds: float, cooldown_seconds: float
+    ):
         self.confirmation_frames = confirmation_frames
         self.window_seconds = window_seconds
         self.cooldown_seconds = cooldown_seconds
@@ -21,7 +23,9 @@ class IncidentConfirmationTracker:
         self._verifying = False
         self._cooldown_until = 0.0
 
-    def observe(self, frame, detections: list[dict], timestamp: float) -> ConfirmedIncident | None:
+    def observe(
+        self, frame, detections: list[dict], timestamp: float
+    ) -> ConfirmedIncident | None:
         if self._verifying or time.monotonic() < self._cooldown_until:
             return None
         weapons = [d for d in detections if d.get("weapon_class") == "weapon"]
@@ -31,7 +35,8 @@ class IncidentConfirmationTracker:
         if (
             self._first_seen is None
             or timestamp < self._first_seen
-            or timestamp > math.nextafter(self._first_seen + self.window_seconds, math.inf)
+            or timestamp
+            > math.nextafter(self._first_seen + self.window_seconds, math.inf)
         ):
             self._first_seen = timestamp
             self._count = 0

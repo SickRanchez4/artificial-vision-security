@@ -59,9 +59,10 @@ conteos incompletos no se persisten.
 
 El evento `failed` depende de que SQLite pueda escribir. La hora registrada
 es la de inicio de verificación en el servidor; para MP4 no representa la hora
-original de grabación. La imagen se guarda íntegra. Los controles de retención,
-acceso por rol y auditoría exigidos por la constitución requieren validación
-separada y no se afirman como implementados aquí.
+original de grabación. La imagen se guarda íntegra. Todas las rutas requieren
+la sesión de la única cuenta de la aplicación; no hay roles adicionales. La
+purga automática de filas completas al cumplir 30 días se implementa y valida
+conforme a RF-7 de la spec 001.
 
 ## 4. Verificación manual
 

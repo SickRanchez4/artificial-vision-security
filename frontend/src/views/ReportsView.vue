@@ -1,17 +1,17 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-import { deleteEvents, getEvent, getEvents } from '../services/api.js'
+import { deleteEvents, getEvents } from '../services/api.js'
 
 const events = ref([])
 const selectedEvent = ref(null)
 const errorMessage = ref('')
 const historyLoading = ref(true)
 const refreshing = ref(false)
-const selectedLoading = ref(false)
 const deleting = ref(false)
 const confirmDelete = ref(false)
 let hasLoaded = false
+let eventsRequestInProgress = false
 let refreshTimer
 let requestGeneration = 0
 
@@ -26,7 +26,8 @@ function statusTone(status) {
 }
 
 async function loadEvents() {
-  if (deleting.value) return
+  if (deleting.value || eventsRequestInProgress) return
+  eventsRequestInProgress = true
   const generation = requestGeneration
   if (hasLoaded) refreshing.value = true
   else historyLoading.value = true
@@ -37,37 +38,22 @@ async function loadEvents() {
     errorMessage.value = ''
     const nextSelection = updatedEvents.find((event) => event.id === selectedEvent.value?.id)
       || updatedEvents[0]
-    if (nextSelection) {
-      selectedLoading.value = true
-      selectedEvent.value = await getEvent(nextSelection.id)
-    } else {
-      selectedEvent.value = null
-    }
+    selectedEvent.value = nextSelection || null
   } catch (error) {
     if (generation === requestGeneration) errorMessage.value = error.message
   } finally {
+    eventsRequestInProgress = false
     if (generation === requestGeneration) {
       hasLoaded = true
       historyLoading.value = false
       refreshing.value = false
-      selectedLoading.value = false
     }
   }
 }
 
-async function selectEvent(event) {
+function selectEvent(event) {
   if (deleting.value || selectedEvent.value?.id === event.id) return
-  const generation = requestGeneration
-  selectedLoading.value = true
-  errorMessage.value = ''
-  try {
-    const detail = await getEvent(event.id)
-    if (generation === requestGeneration) selectedEvent.value = detail
-  } catch (error) {
-    if (generation === requestGeneration) errorMessage.value = error.message
-  } finally {
-    if (generation === requestGeneration) selectedLoading.value = false
-  }
+  selectedEvent.value = event
 }
 
 function requestDelete() {
@@ -80,6 +66,7 @@ async function deleteReports() {
   confirmDelete.value = false
   deleting.value = true
   requestGeneration += 1
+  refreshing.value = false
   errorMessage.value = ''
   try {
     await deleteEvents()
@@ -186,10 +173,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
       </div>
       </aside>
 
-      <div v-if="selectedLoading" class="report-detail-skeleton" role="status" aria-label="Cargando detalle">
-        <span></span><i></i><i></i>
-      </div>
-      <article v-else-if="selectedEvent" class="report-detail">
+      <article v-if="selectedEvent" class="report-detail">
         <div class="report-detail-image">
           <img :src="selectedEvent.image_url" alt="Captura íntegra del evento seleccionado" />
           <span class="capture-label">EVIDENCIA VISUAL</span>

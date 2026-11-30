@@ -77,9 +77,9 @@ no se crea fila para conteos incompletos o resultados `false`. El esquema
 admite también `pending` por compatibilidad, aunque este flujo crea eventos con
 estado final. `DEBUG_DISABLE_EVENTS` no elimina eventos existentes.
 
-La persistencia de imágenes sensibles está sujeta a la constitución. Esta
-implementación no demuestra por sí sola acceso por rol, auditoría de consultas
-ni purga automática a 30 días; no deben considerarse validados por esta spec.
+Las rutas de acceso a incidencias requieren la sesión de la única cuenta de la
+aplicación; no hay roles adicionales. La purga automática de eventos completos
+al cumplir 30 días se define y valida en RF-7 de la spec 001, no en esta spec.
 
 ## Casos límite y limitaciones
 

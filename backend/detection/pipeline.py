@@ -3,7 +3,7 @@
 import logging
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import cv2
@@ -96,6 +96,7 @@ class DetectionPipeline:
             self._generation += 1
             generation = self._generation
             self._active_source = source
+            self._incident_error = None
             self._next_file_sample = 0.0
             self._last_inference = 0.0
             self._last_published_timestamp = None
@@ -190,12 +191,8 @@ class DetectionPipeline:
             try:
                 with self.app.app_context():
                     if self.detector is None:
-                        self.detector = WeaponDetector(
-                            self.app.config["YOLO_MODEL_PATH"],
-                            self.app.config["DETECTION_CONFIDENCE_WEAPON"],
-                            self.app.config["DETECTION_CONFIDENCE_PERSON"],
-                            self.app.config["DETECTION_IMAGE_SIZES"],
-                        )
+                        # El modelo ya falló al cargar; no se reintenta por cada frame.
+                        continue
                     detections = self.detector.detect(frame)
                     with self._work:
                         if generation != self._generation:
@@ -242,7 +239,7 @@ class DetectionPipeline:
                 target=self._verify_and_register_incident,
                 args=(
                     uuid4(),
-                    datetime.now(timezone.utc),
+                    datetime.now(UTC),
                     confirmed.detection,
                     encoded.tobytes(),
                 ),
@@ -305,4 +302,6 @@ class DetectionPipeline:
     @staticmethod
     def _encode(frame) -> bytes:
         success, encoded = cv2.imencode(".jpg", frame)
-        return encoded.tobytes() if success else b""
+        if not success:
+            raise RuntimeError("No se pudo codificar el frame como JPEG.")
+        return encoded.tobytes()
