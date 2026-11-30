@@ -17,6 +17,7 @@ from backend.chat.routes import chat_bp
 from backend.config import Config
 from backend.db import get_connection, init_database
 from backend.detection.pipeline import DetectionPipeline
+from backend.events.retention import start_retention_worker
 from backend.events.routes import events_bp
 from backend.streaming.routes import streaming_bp
 
@@ -77,6 +78,8 @@ def create_app() -> Flask:
 
     with app.app_context():
         init_database()
+
+    start_retention_worker(app)
 
     pipeline = DetectionPipeline(app)
     app.extensions["detection_pipeline"] = pipeline

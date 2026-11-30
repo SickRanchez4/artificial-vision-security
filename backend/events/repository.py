@@ -69,6 +69,16 @@ def delete_all_events() -> None:
         connection.execute("DELETE FROM detection_events")
 
 
+def delete_events_before(cutoff: datetime) -> int:
+    """Elimina eventos cuya fecha de detección alcanzó el límite de retención."""
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM detection_events WHERE julianday(detected_at) <= julianday(?)",
+            (cutoff.isoformat(),),
+        )
+        return cursor.rowcount
+
+
 def get_event(event_id: str) -> dict | None:
     with get_connection() as connection:
         row = connection.execute(
@@ -104,10 +114,14 @@ def _serialize_event(row) -> dict:
         "id": event_id,
         "detected_at": row["detected_at"],
         "weapon_class": row["weapon_class"],
-        "weapon_class_label": WEAPON_LABELS.get(row["weapon_class"], row["weapon_class"]),
+        "weapon_class_label": WEAPON_LABELS.get(
+            row["weapon_class"], row["weapon_class"]
+        ),
         "confidence": round(float(row["confidence"]), 4),
         "analysis_status": row["analysis_status"],
-        "analysis_status_label": STATUS_LABELS.get(row["analysis_status"], row["analysis_status"]),
+        "analysis_status_label": STATUS_LABELS.get(
+            row["analysis_status"], row["analysis_status"]
+        ),
         "report_text": row["report_text"],
         "suspects_number": row["suspects_number"],
         "suspects_description": row["suspects_description"],

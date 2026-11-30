@@ -146,3 +146,12 @@ completadas las anteriores. Verificación manual (constitución, principio 4).
   **Hecho cuando:** los flujos principales son legibles y consistentes en
   escritorio y espacios reducidos; carga, error, vacío y estado operativo se
   distinguen; navegación y acciones existentes siguen funcionando.
+
+- [x] **T-19 · Purga automática de eventos vencidos** — Eliminar filas
+  completas de `detection_events` al cumplir 30 días, al iniciar y al menos
+  una vez por minuto durante la operación. No incluir marcas de excepción
+  por investigación activa. *(RF-7, principio 5)*
+  **Hecho cuando:** la verificación manual confirma que un evento vencido
+  desaparece junto con su imagen y metadatos; un evento reciente permanece;
+  el job también se ejecuta con el backend activo sin depender de nuevas
+  detecciones o solicitudes del usuario.

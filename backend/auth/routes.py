@@ -10,9 +10,16 @@ auth_bp = Blueprint("auth", __name__)
 
 @auth_bp.post("/api/login")
 def login():
-    payload = request.get_json(silent=True) or {}
-    username = str(payload.get("username", "")).strip()
-    password = str(payload.get("password", ""))
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify(error="La solicitud no es válida."), 400
+
+    username = payload.get("username")
+    password = payload.get("password")
+    if not isinstance(username, str) or not isinstance(password, str):
+        return jsonify(error="Las credenciales no son válidas."), 400
+
+    username = username.strip()
     user = find_user_by_username(username) if username and password else None
 
     if user is None or not check_password_hash(user["password_hash"], password):

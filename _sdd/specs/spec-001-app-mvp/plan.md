@@ -218,6 +218,10 @@ español y el usuario puede reintentar (RF-6.3). El acotamiento temático
 8. **Etiquetas en español generadas por el backend** — centraliza el idioma de
    los mensajes (principio 6) y mantiene el frontend como capa de presentación
    pura (principio 3).
+9. **Purga de eventos en el backend** — eliminar filas completas de
+   `detection_events` con fecha de detección de 30 días o más al iniciar y
+   periódicamente mientras la app está activa. El job usa SQLite existente,
+   sin servicio ni dependencia adicional y sin excepción de conservación.
 
 ## 5. Dependencias previstas (trazadas a la spec)
 

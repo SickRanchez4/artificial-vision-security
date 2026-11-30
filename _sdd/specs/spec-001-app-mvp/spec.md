@@ -19,8 +19,9 @@ recibe resultados. Construir o modificar ese flujo queda fuera de esta spec.
 
 ## Usuarios
 
-- **Personal de seguridad** (rol único del MVP): inicia sesión, observa la
-  transmisión, revisa los reportes y consulta el historial vía chatbot.
+- **Usuario de la aplicación** (una única cuenta y un único rol): inicia
+  sesión, observa la transmisión, revisa los reportes y consulta el historial
+  vía chatbot.
 
 ## Historias de usuario
 
@@ -45,6 +46,9 @@ recibe resultados. Construir o modificar ese flujo queda fuera de esta spec.
   darle acceso a las tres pestañas (transmisión, reportes, chatbot).
 - **RF-1.3**: CUANDO un usuario ingrese credenciales inválidas, EL SISTEMA
   DEBERÁ mostrar un mensaje de error en español sin revelar qué campo falló.
+- **RF-1.4**: La aplicación DEBERÁ usar únicamente la cuenta configurada
+  mediante `APP_USERNAME` y `APP_PASSWORD`. No habrá roles adicionales,
+  administración de cuentas ni permisos diferenciados entre usuarios.
 
 ### RF-2 — Transmisión en vivo
 - **RF-2.1**: MIENTRAS la fuente de video esté disponible, EL SISTEMA DEBERÁ
@@ -109,6 +113,15 @@ recibe resultados. Construir o modificar ese flujo queda fuera de esta spec.
 - **RF-6.4**: Los mensajes del chatbot son efímeros: se muestran durante la
   sesión en pantalla y **no se persisten** como parte de los datos del sistema.
 
+### RF-7 — Retención y purga de eventos
+
+- **RF-7.1**: Al iniciar la aplicación y al menos una vez por minuto mientras
+  esté activa, EL SISTEMA DEBERÁ eliminar permanentemente cada evento cuya
+  fecha de detección tenga **30 días o más**.
+- **RF-7.2**: La purga DEBERÁ eliminar la fila completa, incluida la imagen,
+  el reporte y todos los metadatos asociados. No habrá excepciones ni marcas
+  para conservar evidencia de una investigación activa.
+
 ## Datos persistidos
 
 Los datos se conservan en **SQLite**. Por cada **evento de detección** se conserva:
@@ -119,6 +132,7 @@ Los datos se conservan en **SQLite**. Por cada **evento de detección** se conse
 - Nivel de confianza de la detección.
 - Estado del análisis: **pendiente → realizado / fallido**.
 - Texto del reporte generado por el análisis externo (solo si fue realizado).
+- Los datos del evento se eliminan al cumplir 30 días, conforme a RF-7.
 
 No se persisten: los frames de video sin detección, las detecciones por debajo
 del umbral de confianza, ni las conversaciones del chatbot.
@@ -128,7 +142,8 @@ del umbral de confianza, ni las conversaciones del chatbot.
 - **RNF-1**: Todos los textos de la interfaz, reportes, alertas y mensajes de
   error estarán en español.
 - **RNF-2**: Las capturas se almacenan íntegras, sin distorsión de rostros, y
-  solo son accesibles para usuarios autenticados.
+  solo son accesibles mediante la sesión de la única cuenta autenticada de la
+  aplicación.
 - **RNF-3**: El tiempo entre la detección y la aparición del evento en el panel
   de reportes (sin contar el análisis externo) no debe superar los
   **5 segundos**, exigencia acorde a un entorno de demostración.
@@ -187,11 +202,8 @@ del umbral de confianza, ni las conversaciones del chatbot.
 - Construcción o modificación del flujo de n8n (análisis LLM, Telegram): se
   asume existente y operativo.
 - Tests automatizados de cualquier tipo
-- Purga automática de imágenes a 30 días y auditoría de accesos
-  (**desviación temporal de la constitución, principio 5**; se abordará en
-  una spec posterior antes de operar con datos reales).
 - Múltiples cámaras o fuentes simultáneas.
-- Múltiples roles o gestión de usuarios (altas/bajas).
+- Administración de cuentas o roles adicionales.
 - Reintento automático de análisis fallidos.
 - Persistencia del historial del chatbot.
 - Detección de otras clases de riesgo (peleas, intrusiones, etc.).
@@ -210,6 +222,8 @@ del umbral de confianza, ni las conversaciones del chatbot.
 6. El chatbot responde preguntas sobre los reportes registrados y maneja el
    caso "sin reportes" y el fallo de n8n con mensajes claros en español.
 7. Verificación manual de los puntos 1-6 en una demo de extremo a extremo.
+8. Verificar que la purga elimina eventos completos al cumplir 30 días,
+   tanto al iniciar como durante la operación, sin excepción por investigación.
 
 ## Dudas abiertas
 

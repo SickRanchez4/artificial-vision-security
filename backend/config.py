@@ -16,7 +16,6 @@ class Config:
     SQLITE_DB_PATH = os.getenv("SQLITE_DB_PATH", str(_BACKEND_DIR / "avs.db"))
     APP_USERNAME = os.getenv("APP_USERNAME", "user@demo.com")
     APP_PASSWORD = os.getenv("APP_PASSWORD", "password")
-    APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:5000")
     VIDEO_UPLOAD_TMP_DIR = os.getenv(
         "VIDEO_UPLOAD_TMP_DIR", str(_BACKEND_DIR / "_uploads")
     )
@@ -33,6 +32,8 @@ class Config:
     CONFIRMATION_FRAMES = 5
     CONFIRMATION_WINDOW_SECONDS = 0.8
     INCIDENT_COOLDOWN_SECONDS = 2.0
+    EVENT_RETENTION_DAYS = 30
+    EVENT_RETENTION_CHECK_INTERVAL_SECONDS = 60
     # Las llamadas al análisis de capturas y al chat usan la misma clave.
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     OPENAI_CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-6-luna")

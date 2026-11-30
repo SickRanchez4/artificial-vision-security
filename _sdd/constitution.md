@@ -18,7 +18,8 @@ debe cumplirlos. Si un cambio los contradice, primero se modifica esta constituc
 
 ## 2. La spec manda sobre el código
 
-- No se escribe código de una funcionalidad que no exista en `_sdd/specs/spec.md`.
+- No se escribe código de una funcionalidad que no exista en la spec activa de
+  su carpeta dentro de `_sdd/specs/`.
 - Si el código necesita desviarse de la spec, primero se modifica la spec, luego el código.
 - ✅ *Verificable:* cada commit de funcionalidad referencia en su mensaje la sección
   de la spec que implementa.
@@ -50,11 +51,14 @@ debe cumplirlos. Si un cambio los contradice, primero se modifica esta constituc
   confianza, reporte del LLM y estado de la alerta.
 - Las imágenes se conservan **íntegras y sin distorsión de rostros**: la identificación
   de las personas involucradas es parte del propósito de seguridad del sistema.
-- Como contrapartida, las imágenes son **datos sensibles**: acceso restringido por rol,
-  registro de auditoría de cada consulta y retención máxima de **30 días**, tras los
-  cuales se eliminan automáticamente (salvo evidencia marcada para investigación activa).
+- Como contrapartida, las imágenes son **datos sensibles**: solo la cuenta
+  autenticada única de la aplicación puede acceder a ellas. No hay roles
+  adicionales. Los eventos, capturas y sus metadatos se eliminan
+  automáticamente al cumplir **30 días**, sin excepciones por investigación
+  activa.
 - ✅ *Verificable:* cada detección genera un registro consultable en BD; existe un job
-  de purga a 30 días; no hay ningún paso de difuminado/pixelado en el pipeline.
+  que purga eventos vencidos al iniciar y mientras la aplicación está activa;
+  no hay ningún paso de difuminado/pixelado en el pipeline.
 
 ## 6. Idioma del código y los mensajes
 
