@@ -21,7 +21,10 @@ class WeaponDetector:
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.model = YOLO(model_path)
         self.model.to(self.device)
-        self.confidence_by_class = {"weapon": weapon_confidence, "person": person_confidence}
+        self.confidence_by_class = {
+            "weapon": weapon_confidence,
+            "person": person_confidence,
+        }
         self.image_sizes = image_sizes
         # El modelo filtra con el umbral más bajo de las dos clases; el
         # filtro fino por clase se aplica después, en detect().
@@ -38,7 +41,10 @@ class WeaponDetector:
                 class_id = int(box.cls[0])
                 source_label = str(result.names[class_id]).lower().strip()
                 weapon_class = self._normalize_class(source_label)
-                if weapon_class is None or confidence < self.confidence_by_class[weapon_class]:
+                if (
+                    weapon_class is None
+                    or confidence < self.confidence_by_class[weapon_class]
+                ):
                     continue
                 detections.append(
                     {
@@ -51,16 +57,22 @@ class WeaponDetector:
         kept = []
         for weapon_class in self.confidence_by_class:
             class_detections = [
-                detection for detection in detections if detection["weapon_class"] == weapon_class
+                detection
+                for detection in detections
+                if detection["weapon_class"] == weapon_class
             ]
             if not class_detections:
                 continue
             boxes = [
                 [x1, y1, x2 - x1, y2 - y1]
-                for x1, y1, x2, y2 in (detection["bbox"] for detection in class_detections)
+                for x1, y1, x2, y2 in (
+                    detection["bbox"] for detection in class_detections
+                )
             ]
             scores = [detection["confidence"] for detection in class_detections]
-            indices = cv2.dnn.NMSBoxes(boxes, scores, score_threshold=0.0, nms_threshold=0.5)
+            indices = cv2.dnn.NMSBoxes(
+                boxes, scores, score_threshold=0.0, nms_threshold=0.5
+            )
             kept.extend(class_detections[int(index)] for index in indices)
         return kept
 

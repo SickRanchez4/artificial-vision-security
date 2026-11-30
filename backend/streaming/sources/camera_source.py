@@ -15,7 +15,6 @@ logger = logging.getLogger(__name__)
 
 class CameraVideoSource(VideoSourcePort):
     def __init__(self, source: int | str):
-        self.is_live = True
         self._source = source
         self._capture = None
         self._thread: threading.Thread | None = None
@@ -34,25 +33,39 @@ class CameraVideoSource(VideoSourcePort):
 
     def start(self) -> None:
         self._stopped.clear()
-        if isinstance(self._source, str):
-            self._capture = cv2.VideoCapture(
-                self._source,
-                cv2.CAP_FFMPEG,
-                [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 5000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 3000],
-            )
-        else:
-            self._capture = cv2.VideoCapture(self._source)
+        try:
+            if isinstance(self._source, str):
+                self._capture = cv2.VideoCapture(
+                    self._source,
+                    cv2.CAP_FFMPEG,
+                    [
+                        cv2.CAP_PROP_OPEN_TIMEOUT_MSEC,
+                        5000,
+                        cv2.CAP_PROP_READ_TIMEOUT_MSEC,
+                        3000,
+                    ],
+                )
+            else:
+                self._capture = cv2.VideoCapture(self._source)
+        except cv2.error as error:
+            raise RuntimeError("No se pudo abrir la fuente de video.") from error
         if not self._capture.isOpened():
             self._capture.release()
             self._capture = None
             raise RuntimeError("No se pudo abrir la fuente de video.")
-        self._thread = threading.Thread(target=self._run, daemon=True, name="live-video-source")
+        self._thread = threading.Thread(
+            target=self._run, daemon=True, name="live-video-source"
+        )
         self._thread.start()
 
     def stop(self) -> None:
         self._stopped.set()
         thread = self._thread
-        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+        if (
+            thread is not None
+            and thread.is_alive()
+            and thread is not threading.current_thread()
+        ):
             thread.join(timeout=5)
             if thread.is_alive():
                 raise RuntimeError("La fuente de video no se detuvo a tiempo.")

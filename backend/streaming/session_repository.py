@@ -1,19 +1,21 @@
 """Persistencia de sesiones de análisis de video (archivo subido / cámara)."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from backend.db import get_connection
 
 
-def create_session(session_id: UUID, source_type: str, source_ref: str | None = None) -> None:
+def create_session(
+    session_id: UUID, source_type: str, source_ref: str | None = None
+) -> None:
     with get_connection() as connection:
         connection.execute(
             """
             INSERT INTO video_sessions (id, source_type, source_ref, started_at, status)
             VALUES (?, ?, ?, ?, 'active')
             """,
-            (str(session_id), source_type, source_ref, datetime.now(timezone.utc).isoformat()),
+            (str(session_id), source_type, source_ref, datetime.now(UTC).isoformat()),
         )
 
 
@@ -47,5 +49,5 @@ def _end_session(session_id: str, status: str, error_message: str | None) -> Non
             SET status = ?, error_message = ?, ended_at = ?
             WHERE id = ?
             """,
-            (status, error_message, datetime.now(timezone.utc).isoformat(), session_id),
+            (status, error_message, datetime.now(UTC).isoformat(), session_id),
         )

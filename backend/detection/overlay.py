@@ -44,4 +44,3 @@ def create_idle_frame():
         cv2.LINE_AA,
     )
     return frame
-

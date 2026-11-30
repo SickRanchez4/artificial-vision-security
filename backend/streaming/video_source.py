@@ -31,4 +31,3 @@ class VideoSourcePort(ABC):
     @abstractmethod
     def on_error(self, callback: Callable[[str], None]) -> None:
         """Registra el callback de fallo."""
-

@@ -24,7 +24,6 @@ class FileVideoSource(VideoSourcePort):
     """
 
     def __init__(self, file_path: str):
-        self.is_live = False
         self.file_path = Path(file_path)
         self._capture: cv2.VideoCapture | None = None
         self._thread: threading.Thread | None = None
@@ -48,18 +47,27 @@ class FileVideoSource(VideoSourcePort):
         if self._thread is not None and self._thread.is_alive():
             return
         self._stop_requested.clear()
-        self._capture = cv2.VideoCapture(str(self.file_path))
+        try:
+            self._capture = cv2.VideoCapture(str(self.file_path))
+        except cv2.error as error:
+            raise RuntimeError("No se pudo abrir el archivo de video.") from error
         if not self._capture.isOpened():
             self._capture.release()
             self._capture = None
             raise RuntimeError("No se pudo abrir el archivo de video.")
-        self._thread = threading.Thread(target=self._run, daemon=True, name="file-video-source")
+        self._thread = threading.Thread(
+            target=self._run, daemon=True, name="file-video-source"
+        )
         self._thread.start()
 
     def stop(self) -> None:
         self._stop_requested.set()
         current = self._thread
-        if current is not None and current.is_alive() and threading.current_thread() is not current:
+        if (
+            current is not None
+            and current.is_alive()
+            and threading.current_thread() is not current
+        ):
             current.join(timeout=5)
             if current.is_alive():
                 raise RuntimeError("La fuente de video no se detuvo a tiempo.")
@@ -81,7 +89,9 @@ class FileVideoSource(VideoSourcePort):
                 success, frame = capture.read()
                 if not success or frame is None:
                     if frame_index == 0:
-                        error_message = "El archivo de video está vacío o no se pudo leer."
+                        error_message = (
+                            "El archivo de video está vacío o no se pudo leer."
+                        )
                     else:
                         ended_naturally = True
                     break
@@ -92,7 +102,9 @@ class FileVideoSource(VideoSourcePort):
                 frame_index += 1
                 if self._frame_callback is not None:
                     self._frame_callback(frame, timestamp)
-                self._stop_requested.wait(max(0, interval - (time.monotonic() - started_at)))
+                self._stop_requested.wait(
+                    max(0, interval - (time.monotonic() - started_at))
+                )
         except Exception:
             logger.exception("Error leyendo el archivo de video subido.")
             error_message = "El archivo de video está dañado o no se pudo leer."

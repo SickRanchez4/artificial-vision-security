@@ -8,7 +8,11 @@ from uuid import uuid4
 
 from flask import Blueprint, Response, current_app, jsonify, request
 
-from backend.streaming.session_repository import close_session, create_session, mark_session_error
+from backend.streaming.session_repository import (
+    close_session,
+    create_session,
+    mark_session_error,
+)
 from backend.streaming.sources.factory import create_video_source
 
 logger = logging.getLogger(__name__)
@@ -61,11 +65,18 @@ def create_source():
             return jsonify(error="Indica una dirección RTSP válida."), 400
         try:
             parsed = urlsplit(url.strip())
-            valid = parsed.scheme.lower() == "rtsp" and parsed.hostname and not parsed.username and not parsed.password
+            valid = (
+                parsed.scheme.lower() == "rtsp"
+                and parsed.hostname
+                and not parsed.username
+                and not parsed.password
+            )
         except ValueError:
             valid = False
         if not valid:
-            return jsonify(error="Indica una dirección RTSP válida sin credenciales."), 400
+            return jsonify(
+                error="Indica una dirección RTSP válida sin credenciales."
+            ), 400
         source = create_video_source("rtsp", url=url.strip())
     else:
         return jsonify(error="Tipo de fuente no soportado."), 400
@@ -97,16 +108,27 @@ def _create_file_source(uploaded):
     if not saved:
         tmp_path.unlink(missing_ok=True)
         return jsonify(error=INVALID_FILE_ERROR), 400
-    source = create_video_source("upload", file_path=str(tmp_path))
-    return _start_source(source, "upload", uploaded.filename, tmp_path)
+    try:
+        source = create_video_source("upload", file_path=str(tmp_path))
+        return _start_source(source, "upload", uploaded.filename, tmp_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
-def _start_source(source, source_type: str, source_ref: str | None = None, tmp_path: Path | None = None):
+def _start_source(
+    source,
+    source_type: str,
+    source_ref: str | None = None,
+    tmp_path: Path | None = None,
+):
     with current_app.extensions["video_source_lock"]:
         return _start_source_locked(source, source_type, source_ref, tmp_path)
 
 
-def _start_source_locked(source, source_type: str, source_ref: str | None, tmp_path: Path | None):
+def _start_source_locked(
+    source, source_type: str, source_ref: str | None, tmp_path: Path | None
+):
     try:
         _stop_active_video(status="finished")
     except RuntimeError:
@@ -125,23 +147,33 @@ def _start_source_locked(source, source_type: str, source_ref: str | None, tmp_p
             tmp_path.unlink(missing_ok=True)
         raise
     app.extensions["active_video_session_id"] = str(session_id)
-    app.extensions["upload_cleanup"] = (lambda: tmp_path.unlink(missing_ok=True)) if tmp_path else None
-    app.extensions["video_source_status"] = {"status": "connected", "error_message": None}
+    app.extensions["upload_cleanup"] = (
+        (lambda: tmp_path.unlink(missing_ok=True)) if tmp_path else None
+    )
+    app.extensions["video_source_status"] = {
+        "status": "connected",
+        "error_message": None,
+    }
 
     def on_end():
         def finish():
             with app.app_context():
                 pipeline.wait_for_pending(source)
                 with app.extensions["video_source_lock"]:
-                    _stop_active_video(status="finished", expected_session_id=str(session_id))
+                    _stop_active_video(
+                        status="finished", expected_session_id=str(session_id)
+                    )
 
         threading.Thread(target=finish, daemon=True, name="video-session-end").start()
 
     def on_error(message: str):
         def finish():
-            with app.app_context():
-                with app.extensions["video_source_lock"]:
-                    _stop_active_video(status="error", error_message=message, expected_session_id=str(session_id))
+            with app.app_context(), app.extensions["video_source_lock"]:
+                _stop_active_video(
+                    status="error",
+                    error_message=message,
+                    expected_session_id=str(session_id),
+                )
 
         threading.Thread(target=finish, daemon=True, name="video-session-error").start()
 
@@ -149,15 +181,21 @@ def _start_source_locked(source, source_type: str, source_ref: str | None, tmp_p
     source.on_error(on_error)
     try:
         pipeline.set_active_source(source, is_live=source_type == "live")
-    except Exception:
-        logger.error("No se pudo iniciar la fuente de video.")
-        _stop_active_video(status="error", error_message="No se pudo iniciar la fuente de video.")
+    except RuntimeError:
+        logger.exception("No se pudo iniciar la fuente de video.")
+        _stop_active_video(
+            status="error", error_message="No se pudo iniciar la fuente de video."
+        )
         return jsonify(error="No se pudo iniciar la fuente de video."), 400
     logger.info("Sesión de video %s (%s) iniciada.", session_id, source_type)
     return jsonify(session_id=str(session_id), status="connected"), 202
 
 
-def _stop_active_video(status: str, error_message: str | None = None, expected_session_id: str | None = None):
+def _stop_active_video(
+    status: str,
+    error_message: str | None = None,
+    expected_session_id: str | None = None,
+):
     session_id = current_app.extensions.get("active_video_session_id")
     if expected_session_id is not None and session_id != expected_session_id:
         return

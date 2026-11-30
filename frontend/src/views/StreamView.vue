@@ -14,6 +14,7 @@ const rtspUrl = ref('')
 const sourceStatus = ref({ status: 'idle' })
 const streamError = ref(false)
 let statusTimer
+let statusRequestInProgress = false
 
 const statusLabel = computed(() => {
   if (statusError.value || streamError.value || sourceStatus.value.status === 'error') {
@@ -62,11 +63,15 @@ function onFileSelected(event) {
 }
 
 async function refreshStatus() {
+  if (statusRequestInProgress) return
+  statusRequestInProgress = true
   try {
     sourceStatus.value = await getSourceStatus()
     statusError.value = ''
   } catch (error) {
     statusError.value = error.message
+  } finally {
+    statusRequestInProgress = false
   }
 }
 
